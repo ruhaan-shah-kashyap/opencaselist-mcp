@@ -1,76 +1,134 @@
 # OpenCaselist MCP
 
 <p align="left">
-  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="License"></a>
-  <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-compatible-purple" alt="MCP"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
+  <a href="https://modelcontextprotocol.io/"><img src="https://img.shields.io/badge/protocol-MCP-purple" alt="Model Context Protocol"></a>
 </p>
 
+OpenCaselist MCP connects an MCP-compatible AI assistant to [OpenCaselist](https://opencaselist.com) and to a local library of debate evidence. Features include wiki search and browsing, parsing and indexing debate documents, searching indexed cards, and exporting selected cards into a Word packet.
 
-A [Model Context Protocol](https://modelcontextprotocol.io) server that turns Claude into a librarian for [OpenCaselist](https://opencaselist.com).
-
-Ask questions like:
-- *"Find me cards about deterrence causing escalation"*
-- *"What files has [Team] XY disclosed this year?"*
-- *"Find rounds where teams read a cap K link against AI affs"*
-- *"Search my neg files for warming good cards"*
-- *"Build me a packet of the best deterrence cards from my index"*
-
----
+The server uses the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) over standard input/output (stdio).
 
 ## Features
 
-| Phase | What it does |
-|-------|-------------|
-| **1 — Local index** | Parse your own `.docx` files; full-text search over tags, cites, and card text |
-| **2 — Wiki search** | Search OpenCaselist for teams, rounds, schools, and tournaments; browse disclosed file lists |
-| **3 — Download** | Download specific files on request (requires login) |
-| **4 — Packet builder** | Export selected cards to a Verbatim-compatible `.docx` |
+- **Search OpenCaselist:** Search for teams, schools, tournaments, rounds, topics, arguments, and disclosed files.
+- **Browse debate records:** Retrieve round metadata, including teams, judge, tournament, and disclosed-file links.
+- **List team disclosures:** View a team's disclosed files and corresponding round links.
+- **Parse Word files:** Extract cards from Verbatim-style and general debate `.docx` files.
+- **Build a local evidence index:** Store parsed cards in a local SQLite full-text search database.
+- **Search cards:** Search indexed cards by tag, citation, or card text. Filterable metadata includes team, school, tournament, side, year, topic, source file, and card type.
+- **Download specified files:** Download an individual disclosed `.docx` file when the user explicitly requests it and OpenCaselist credentials are configured.
+- **Build evidence packets:** Export selected indexed cards to a Verbatim-style `.docx` file.
 
-Handles both **Verbatim-styled** documents (Pocket/Hat/Block/Tag/Cite styles) and **generic** debate docs (bold/underlined tags, italic cites).
+## Available MCP tools
 
----
+| Tool | Description |
+|---|---|
+| `search_opencaselist` | Search the OpenCaselist wiki and return matching pages, metadata, and file links. |
+| `get_round_metadata` | Retrieve round or team-page details, including disclosed files. |
+| `get_team_files` | List disclosed files and round links for a team. |
+| `download_docx` | Download one specifically requested Word file. |
+| `parse_debate_docx` | Parse a local `.docx` file and add its cards to the local index. |
+| `search_cards` | Search cards already in the local index. |
+| `build_card_packet` | Export selected card IDs into a formatted Word packet. |
+| `open_result_location` | Return source links and location metadata for an indexed card. |
 
-## Quickstart
+**Typical workflow:** search the wiki → inspect a team or round → download a specific file if needed → parse it → search the local index → export selected cards into a packet.
 
-### 1. Install
+Wiki search and browsing do not require login. Credentials are only needed for file downloads.
 
-**Requires Python 3.12+.** Use [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) or plain pip.
+## Requirements
+
+- Python 3.12 or newer
+- An MCP-compatible client, such as Claude Desktop
+- An OpenCaselist account only if you plan to use the file-download tool
+
+## Installation
+
+Clone this repository and enter the project directory:
 
 ```bash
-git clone https://github.com/kushvijapure/opencaselist-mcp
+git clone https://github.com/ruhaan-shah-kashyap/opencaselist-mcp.git
 cd opencaselist-mcp
+```
 
-# with uv (recommended)
+### Recommended: uv
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if it is not already installed, then run:
+
+```bash
 uv sync
+```
 
-# or with pip — activate first, then install
+### Alternative: pip
+
+Create and activate a virtual environment, then install the dependencies:
+
+```bash
 python3.12 -m venv .venv
-# macOS/Linux:
 source .venv/bin/activate
-# Windows:
-# .venv\Scripts\activate.bat
 pip install -r requirements.txt
 ```
 
-### 2. Configure
+On Windows, activate the environment with:
 
-Copy `.env.example` to `.env` and fill in your credentials (only needed for file downloads):
+```powershell
+.venv\\Scripts\\activate
+```
+
+## Configuration
+
+The server can run without credentials for wiki search and browsing.
+
+To enable file downloads, create a local `.env` file from the example:
 
 ```bash
 cp .env.example .env
-# edit .env
 ```
 
-### 3. Add to Claude Desktop
+Then add your OpenCaselist login details:
 
-Edit the Claude Desktop config file for your platform:
+```dotenv
+OPENCASELIST_BASE_URL=https://opencaselist.com
+OPENCASELIST_USERNAME=your_username
+OPENCASELIST_PASSWORD=your_password
+```
 
-| Platform | Config file path |
+Keep this file private. It is excluded by `.gitignore`; do not commit credentials or session cookies.
+
+The client stores its reusable wiki session under:
+
+```text
+~/.opencaselist-mcp/wiki_session.json
+```
+
+Downloaded files and generated packets are stored under:
+
+```text
+~/.opencaselist-mcp/downloads/
+~/.opencaselist-mcp/packets/
+```
+
+See [docs/AUTH.md](docs/AUTH.md) for details about authentication, session handling, and credential scope.
+
+## Connect to Claude Desktop
+
+1. Install the project and dependencies using the steps above.
+2. Open the Claude Desktop configuration file for your operating system.
+3. Add an `opencaselist` entry under `mcpServers`.
+4. Replace the example paths with the absolute path to your local project.
+5. Restart Claude Desktop.
+
+Configuration file locations:
+
+| Operating system | Configuration file |
 |---|---|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
-| Linux | `~/.config/claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\\Claude\\claude_desktop_config.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` |
+
+Example configuration:
 
 ```json
 {
@@ -88,75 +146,73 @@ Edit the Claude Desktop config file for your platform:
 }
 ```
 
-> **uv users:** replace `command` with `"uv"` and set `"args"` to `["run", "/absolute/path/to/opencaselist-mcp/server.py"]`.
+If you do not need file downloads, the username and password environment variables can be omitted. The server also loads values from a local `.env` file when it starts.
 
-Restart Claude Desktop. The `opencaselist` tools will be available immediately.
+A starter file is provided at [claude_desktop_config.json.example](claude_desktop_config.json.example). It is a template; edit the paths and credentials for your machine before using it. This repository does not include a machine-specific `.mcp.json`.
 
-### 4. Add to Claude Code
+## Local evidence index
 
-If you clone this repo and open it in Claude Code, the `.mcp.json` at the root is picked up automatically — just approve it when prompted and add your credentials.
+When you run `parse_debate_docx`, the server extracts cards and indexes them locally. The index persists between sessions in:
 
----
+```text
+~/.opencaselist-mcp/index.db
+```
 
-## Tools
+The parser recognizes Verbatim paragraph styles such as Pocket, Hat, Block, Tag, Cite, and Verbatim. It also has heuristic support for generic Word documents that use formatting such as bold tags and citation-like paragraphs.
 
-| Tool | Description |
-|------|-------------|
-| `parse_debate_docx` | Parse & index a local `.docx` into the card database |
-| `search_cards` | Full-text search over indexed cards (BM25 + exact) |
-| `search_opencaselist` | Search the OpenCaselist wiki for teams, rounds, schools |
-| `get_round_metadata` | Get tournament/teams/judge/files for a round page |
-| `get_team_files` | List all disclosed files for a team |
-| `download_docx` | Download a specific file (explicit user request only) |
-| `build_card_packet` | Export selected cards as a `.docx` packet |
-| `open_result_location` | Get the wiki URL and source metadata for a card |
+The index is local to the machine running the MCP server. It is not uploaded to OpenCaselist or to this repository.
 
-## Local storage
+## Responsible access
 
-All data is stored in `~/.opencaselist-mcp/`:
-- `index.db` — SQLite FTS5 card database (persists across sessions)
-- `downloads/` — files you've downloaded
-- `packets/` — generated evidence packets
+- **User-directed downloads:** the download tool is intended for individual files the user explicitly requests; it is not a bulk-crawling tool.
+- **Robots rules:** file downloads check the site's `robots.txt` rules before proceeding. If `robots.txt` cannot be reached, the current implementation allows the request to continue.
+- **Request pacing:** outgoing wiki requests are rate-limited, with a minimum interval between requests.
+- **HTTPS:** the configured OpenCaselist base URL must use HTTPS. Credentials are not sent over plain HTTP.
+- **Credential handling:** credentials are sent to the configured OpenCaselist host for login and are not intentionally logged or forwarded to third-party services. Session cookies are stored locally.
 
----
-
-## Ethics & constraints
-
-- **No mass crawling.** Only fetches pages and files the user explicitly asks for.
-- **Respects robots.txt.** File downloads are checked against `robots.txt` before proceeding; disallowed URLs are rejected with a clear error.
-- **Rate limited.** A minimum 0.5-second delay is enforced between outgoing requests.
-- **Login required** for file downloads — credentials are sent only to `opencaselist.com` over HTTPS. The server makes no third-party network calls and never logs credentials. See [`docs/AUTH.md`](docs/AUTH.md) for the full auth flow.
-- If a file can't be downloaded automatically, the server returns the wiki URL for manual access.
-
----
+Use the service in accordance with OpenCaselist's terms, policies, and applicable rules for handling disclosed debate materials.
 
 ## Development
 
+Install development dependencies:
+
 ```bash
-# Install dev dependencies (uv)
 uv sync --dev
-
-# Install dev dependencies (pip — activate venv first)
-pip install -r requirements-dev.txt
-
-# Run server directly (uv)
-uv run server.py
-
-# Run server directly (venv)
-.venv/bin/python server.py          # macOS/Linux
-# .venv\Scripts\python server.py   # Windows
-
-# Run tests (uv)
-uv run pytest --tb=short -q
-
-# Run tests (venv)
-.venv/bin/pytest --tb=short -q --cov=. --cov-report=term-missing
 ```
 
-CI runs on Python 3.12 and 3.13 via GitHub Actions (`.github/workflows/test.yml`).
+Or, with an activated virtual environment:
 
----
+```bash
+pip install -r requirements-dev.txt
+```
 
-## License
+Run the test suite:
 
-MIT
+```bash
+pytest --tb=short -q
+```
+
+Run the MCP server directly:
+
+```bash
+python server.py
+```
+
+The GitHub Actions workflow runs the test suite on Python 3.12 and 3.13 for pushes to `main` and pull requests targeting `main`.
+
+## Project structure
+
+| Path | Description |
+|---|---|
+| `server.py` | Main MCP server and tool definitions |
+| `wiki_client.py` | OpenCaselist wiki client, authentication, and downloads |
+| `docx_parser.py` | Word-document parsing |
+| `local_index.py` | Local SQLite full-text card index |
+| `packet_builder.py` | Word evidence-packet generation |
+| `models.py` | Shared data models |
+| `tests/` | Automated tests |
+| `docs/AUTH.md` | Authentication and session documentation |
+
+## License and attribution
+
+This project is distributed under the MIT License. See [LICENSE](LICENSE) for the license terms and the original copyright notice.
